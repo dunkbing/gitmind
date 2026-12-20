@@ -89,6 +89,16 @@ gitmind search "bun" --directory myapp --since 30d
 echo "- [decision] use bun" | gitmind write "Stack" --directory myapp --content -
 ```
 
+Two more commands keep memory healthy, and both take `--json` so an agent can
+read the result and act on it:
+
+- `gitmind doctor` checks the notes folder, the remote login, unpushed commits,
+  locks, stale `gitmind` processes and stuck git, agent permissions and the
+  version. Each problem comes with its fix; `--fix` retries a waiting sync.
+  When syncing keeps failing, session start tells the agent to run it.
+- `gitmind tidy` lists `-previous.md` leftovers and facts repeated across notes;
+  `--fix` merges the leftovers into their notes.
+
 The same five are available as MCP tools (`search_notes`, `read_note`, …) from
 `gitmind serve`, for clients that prefer MCP: `claude mcp add --scope user
 gitmind -- gitmind`, or `[mcp_servers.gitmind] command = "gitmind"` in

@@ -71,6 +71,14 @@ Commands:
                        --cwd DIR       project directory (default: hook cwd, else .)
                        --project NAME  memory directory to use instead
                        --budget BYTES  rough size limit (default 8000)
+  doctor             check what could keep notes from syncing: the notes folder,
+                     the remote login, unpushed commits, locks, stale gitmind
+                     processes and stuck git, agent setup, and the version;
+                     prints each problem with its fix, exits 1 on a failure
+                       --json          machine-readable, for agents
+                       --fix           retry the sync when commits are waiting
+  tidy               find "-previous.md" leftovers and facts written in several
+                     notes; --fix merges the leftovers, --json is for agents
   init [REMOTE]      create the notes repository, cloning REMOTE when given;
                      on an existing repository, adds REMOTE as origin
   sync               commit local edits, pull and push
@@ -158,6 +166,10 @@ func main() {
 		err = toolCmd(ctx, *dir, cmd, args)
 	case "tools":
 		toolsCmd()
+	case "tidy":
+		err = tidyCmd(ctx, *dir, args, os.Stdout)
+	case "doctor":
+		err = doctorCmd(ctx, *dir, args, os.Stdout)
 	case "recent":
 		n := 10
 		if len(args) > 0 {
@@ -177,6 +189,9 @@ func main() {
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", cmd, usage)
 		os.Exit(2)
+	}
+	if errors.Is(err, errChecksFailed) {
+		os.Exit(1)
 	}
 	if errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr)

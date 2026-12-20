@@ -598,6 +598,47 @@ func (a *App) Delete(ctx context.Context, id string) (string, error) {
 	return rel, nil
 }
 
+// Absorb merges the note at from into the note at rel, which gains the lines
+// and tags it lacks, then deletes from. It reports whether rel changed.
+func (a *App) Absorb(ctx context.Context, rel, from string) (bool, error) {
+	unlock, err := a.writeLock(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	base, _, err := a.Store.Read(rel)
+	if err != nil {
+		return false, err
+	}
+	extra, _, err := a.Store.Read(from)
+	if err != nil {
+		return false, err
+	}
+	if base.Locked {
+		return false, lockedError(rel)
+	}
+	if extra.Locked {
+		return false, lockedError(from)
+	}
+	merged, changed := notes.Union(base, extra)
+	if changed {
+		if err := a.save(ctx, merged, "merge into"); err != nil {
+			return false, err
+		}
+	}
+	if err := a.Store.Delete(from); err != nil {
+		return changed, err
+	}
+	if err := a.Index.Remove(from); err != nil {
+		return changed, err
+	}
+	if _, err := a.Repo.Commit(ctx, a.message("delete", from), from); err != nil {
+		return changed, fmt.Errorf("deleted %s but git commit failed: %w", from, err)
+	}
+	a.schedulePush()
+	return changed, nil
+}
+
 // Sync commits edits made outside gitmind (e.g. in Obsidian), pulls,
 // pushes, and reindexes whatever changed.
 func (a *App) Sync(ctx context.Context) (gitsync.Result, error) {

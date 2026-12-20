@@ -13,6 +13,11 @@ that outlives a single session. Run `gitmind tools` for the commands and
 connected, its tools (`search_notes`, `read_note`, `write_note`, `edit_note`, `list_notes`)
 do the same.
 
+**If memory seems broken** (a warning at session start, notes not syncing, commands hanging),
+run `gitmind doctor --json`: each problem comes with a `fix` command you can run or pass on to
+me. `gitmind tidy --json` lists leftovers (`*-previous.md` copies, facts repeated across
+notes); `gitmind tidy --fix` merges the copies, and you settle the repeated facts with `edit`.
+
 **At the start of a session**
 - If a "Memory (gitmind)" section isn't already in your context, run `gitmind list <project>`
   with the project name (the git repository's directory name).

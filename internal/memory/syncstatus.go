@@ -18,8 +18,22 @@ type syncStatus struct {
 	Error        string    `json:"error"`
 }
 
-func (a *App) syncStatusPath() string {
-	return filepath.Join(a.Store.Root, ".gitmind", "sync-status")
+func (a *App) syncStatusPath() string { return syncStatusFile(a.Store.Root) }
+
+func syncStatusFile(root string) string { return filepath.Join(root, ".gitmind", "sync-status") }
+
+// ReadSyncStatus reports since when, and why, syncing has been failing in the
+// notes folder at root; ok is false when it isn't.
+func ReadSyncStatus(root string) (since time.Time, reason string, ok bool) {
+	data, err := os.ReadFile(syncStatusFile(root))
+	if err != nil {
+		return
+	}
+	var st syncStatus
+	if json.Unmarshal(data, &st) != nil || st.FailingSince.IsZero() {
+		return
+	}
+	return st.FailingSince, st.Error, true
 }
 
 // recordSync remembers whether the last sync worked, because a sync that
@@ -63,6 +77,6 @@ func (a *App) SyncWarning() string {
 		return ""
 	}
 	return fmt.Sprintf("⚠ Syncing has been failing since %s (%s). Notes are safe on this machine but not shared with your other machines. "+
-		"Tell the user; they can run `gitmind sync` to see the error, or `gitmind setup` to log in again.\n\n",
+		"Tell the user, and run `gitmind doctor --json` to see what is wrong and the fix for it.\n\n",
 		st.FailingSince.Format(time.DateOnly), st.Error)
 }

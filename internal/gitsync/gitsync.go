@@ -337,6 +337,30 @@ func (r *Repo) ahead(ctx context.Context, branch string) bool {
 	return err != nil || out != "0"
 }
 
+// CheckRemote reports whether origin answers and accepts our credentials.
+func (r *Repo) CheckRemote(ctx context.Context) error {
+	_, err := r.run(ctx, "ls-remote", "--heads", "origin")
+	return err
+}
+
+// Unpushed counts the local commits origin doesn't have.
+func (r *Repo) Unpushed(ctx context.Context) int {
+	branch, err := r.branch(ctx)
+	if err != nil {
+		return 0
+	}
+	rng := "origin/" + branch + "..HEAD"
+	if _, err := r.run(ctx, "rev-parse", "--verify", "-q", "refs/remotes/origin/"+branch); err != nil {
+		rng = "HEAD" // never pushed
+	}
+	out, err := r.run(ctx, "rev-list", "--count", rng)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(out)
+	return n
+}
+
 // ChangeTimes reports when each file last changed: the author time of the
 // newest commit touching it, by slash-separated path. Files with uncommitted
 // changes are listed in dirty instead, since only their modification time is

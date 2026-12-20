@@ -114,38 +114,10 @@ func bringNotes(from, to string) (copied, merged int, err error) {
 	return copied, merged, err
 }
 
-// unionNotes adds to base the tags and non-blank body lines that extra has
-// and base lacks, reporting whether anything was added. base keeps its title
-// and settings. shortcut: compares whole trimmed lines, so a reworded fact
-// is kept in both wordings; upgrade to fact-level matching if that annoys.
+// unionNotes merges extra into base (see notes.Union), returning the file.
 func unionNotes(path string, base, extra []byte) ([]byte, bool) {
-	b, e := notes.Parse(path, base), notes.Parse(path, extra)
-	have := map[string]bool{}
-	for _, l := range strings.Split(b.Body, "\n") {
-		have[strings.TrimSpace(l)] = true
-	}
-	var add []string
-	for _, l := range strings.Split(e.Body, "\n") {
-		if t := strings.TrimSpace(l); t != "" && !have[t] {
-			have[t] = true
-			add = append(add, l)
-		}
-	}
-	tags := map[string]bool{}
-	for _, t := range b.Tags {
-		tags[t] = true
-	}
-	changed := len(add) > 0
-	for _, t := range e.Tags {
-		if !tags[t] {
-			b.Tags = append(b.Tags, t)
-			changed = true
-		}
-	}
-	if len(add) > 0 {
-		b.Body = strings.TrimRight(b.Body, "\n") + "\n" + strings.Join(add, "\n") + "\n"
-	}
-	return b.Format(), changed
+	merged, changed := notes.Union(notes.Parse(path, base), notes.Parse(path, extra))
+	return merged.Format(), changed
 }
 
 // sameNote reports whether two versions of a note say the same thing:
