@@ -611,6 +611,7 @@ func (a *App) Sync(ctx context.Context) (gitsync.Result, error) {
 	// The repository's guard is the write lock, taken only around the local
 	// steps, so the network round trips never block an edit.
 	res, err := a.Repo.Sync(ctx, a.message("sync", "local edits"))
+	a.recordSync(res.Remote || err != nil, err)
 	unlock, lerr := a.writeLock(ctx)
 	if lerr != nil {
 		if err == nil {

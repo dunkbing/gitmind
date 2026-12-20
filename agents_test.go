@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeAgents is a home directory with Claude Code and Codex "installed",
@@ -352,5 +353,15 @@ func TestAgentSetupInstallsCodexPluginAndRemovesOldSetup(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Codex already has the gitmind plugin") || strings.Contains(out.String(), "[Y/n]") {
 		t.Errorf("second run:\n%s", out.String())
+	}
+}
+
+func TestRunCLIGivesUpOnAHungCommand(t *testing.T) {
+	start := time.Now()
+	if _, err := runCLI(200*time.Millisecond, "sleep", "30"); err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("err = %v", err)
+	}
+	if time.Since(start) > 10*time.Second {
+		t.Fatal("did not give up in time")
 	}
 }

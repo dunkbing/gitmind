@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/dunkbing/gitmind/internal/claudecode"
 	"github.com/dunkbing/gitmind/internal/gitsync"
@@ -65,15 +66,12 @@ func newAgentSetup(dir string, assumeYes bool) (*agentSetup, error) {
 		assumeYes: assumeYes, interactive: isTerminal(),
 		lookPath: exec.LookPath,
 		run: func(name string, args ...string) (string, error) {
-			cmd := exec.Command(name, args...)
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-			out, err := cmd.Output()
-			if err != nil {
-				msg := strings.TrimSpace(stderr.String() + "\n" + string(out))
-				return "", fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, msg)
+			// Queries answer at once; a hung agent CLI must not hang setup.
+			timeout := 2 * time.Minute
+			if len(args) > 1 && (args[1] == "list" || args[1] == "get") {
+				timeout = 20 * time.Second
 			}
-			return string(out), nil
+			return runCLI(timeout, name, args...)
 		},
 	}, nil
 }
@@ -691,4 +689,23 @@ func tildePath(home, path string) string {
 		return "~/" + rel
 	}
 	return path
+}
+
+// runCLI runs an agent's CLI and returns its stdout, giving up after timeout.
+func runCLI(timeout time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 3 * time.Second
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("%s %s: timed out after %v", name, strings.Join(args, " "), timeout)
+	}
+	if err != nil {
+		msg := strings.TrimSpace(stderr.String() + "\n" + string(out))
+		return "", fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, msg)
+	}
+	return string(out), nil
 }

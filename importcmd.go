@@ -61,6 +61,9 @@ func importClaudeCode(ctx context.Context, dir string, mems []claudecode.Memory,
 			}
 		}
 		fmt.Fprintln(out)
+		if len(res.Written) > 0 {
+			fmt.Fprintln(out, "  Uploading the notes… (can take a minute)")
+		}
 		return nil
 	})
 }

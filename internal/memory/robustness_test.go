@@ -357,3 +357,40 @@ func TestWriteDuringSlowSync(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A sync that keeps failing is reported at session start, and clears itself
+// once syncing works again.
+func TestSyncFailureIsReported(t *testing.T) {
+	noBackgroundPush(t)
+	ctx := context.Background()
+	remote := bareRemote(t)
+	a := machine(t, remote, "laptop")
+	if _, _, err := a.Write(ctx, "First", "", "x", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Sync(ctx); err != nil || a.SyncWarning() != "" {
+		t.Fatalf("healthy sync: err=%v warning=%q", err, a.SyncWarning())
+	}
+	if err := a.Repo.SetRemote(ctx, filepath.Join(t.TempDir(), "gone.git")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Sync(ctx); err == nil {
+		t.Fatal("expected the sync to fail")
+	}
+	if w := a.SyncWarning(); w != "" {
+		t.Errorf("warned right away: %q", w)
+	}
+	old := fmt.Sprintf(`{"failingSince":%q,"error":"Invalid username or token"}`, time.Now().Add(-2*time.Hour).Format(time.RFC3339))
+	if err := os.WriteFile(a.syncStatusPath(), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if ctxt, _ := a.SessionContext("", 8000); !strings.Contains(ctxt, "Syncing has been failing") || !strings.Contains(ctxt, "Invalid username or token") {
+		t.Errorf("session context has no warning:\n%s", ctxt)
+	}
+	if err := a.Repo.SetRemote(ctx, remote); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Sync(ctx); err != nil || a.SyncWarning() != "" {
+		t.Fatalf("recovered sync: err=%v warning=%q", err, a.SyncWarning())
+	}
+}

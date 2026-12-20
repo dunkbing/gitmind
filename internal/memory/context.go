@@ -223,6 +223,7 @@ func (a *App) SessionContext(project string, budget int) (string, error) {
 
 	var b strings.Builder
 	b.WriteString("# Memory (gitmind)\n\n")
+	b.WriteString(a.SyncWarning())
 	b.WriteString("Persistent notes shared across the user's machines. Below: pinned notes in full, then an index of " +
 		"other notes; open them with read_note or build_context when relevant, and use search_notes for anything else.\n")
 	if project != "" {
