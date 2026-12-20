@@ -75,7 +75,14 @@ Commands:
                      on an existing repository, adds REMOTE as origin
   sync               commit local edits, pull and push
   reindex            rebuild the search index from the notes on disk
-  search QUERY...    search notes
+  search|read|write|edit|list
+                     the same tools agents get over MCP, usable from a shell
+                     without setting up MCP; "gitmind tools" lists them, and
+                     any of them takes --help (flags) and --json (raw result):
+                       gitmind search "bun" --directory myapp --since 30d
+                       echo "- [decision] use bun" | gitmind write "Stack" --directory myapp --content -
+                       gitmind edit myapp/stack --operation append --content "- [gotcha] ..."
+                     set GITMIND_AGENT=name to put the agent's name in commits
   recent [N]         list the N most recently changed notes (default 10)
   update [--check]   update gitmind to the latest release (--check only reports)
   version            print the version
@@ -147,12 +154,10 @@ func main() {
 		})
 	case "reindex":
 		err = reindex(*dir)
-	case "search":
-		err = withApp(*dir, func(app *memory.App) error {
-			hits, err := app.Index.Search(index.Query{Text: strings.Join(args, " "), Limit: 20})
-			printHits(hits)
-			return err
-		})
+	case "search", "read", "write", "edit", "list":
+		err = toolCmd(ctx, *dir, cmd, args)
+	case "tools":
+		toolsCmd()
 	case "recent":
 		n := 10
 		if len(args) > 0 {

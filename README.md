@@ -77,6 +77,15 @@ Claude Code / Codex ──stdio──▶ gitmind
 | `edit_note` | `append`, `prepend`, `find_replace`, `replace_section`, or `supersede` (replace a fact, keeping the old one under `## History`) |
 | `list_notes` | List notes, optionally under one directory |
 
+Agents without MCP can use the same tools from a shell: `gitmind search`,
+`read`, `write`, `edit` and `list` (`gitmind tools` lists them, `--help` shows
+flags, `--json` prints the raw result, `--content -` reads standard input):
+
+```bash
+gitmind search "bun" --directory myapp --since 30d
+echo "- [decision] use bun" | gitmind write "Stack" --directory myapp --content -
+```
+
 ## Notes
 
 Notes are `.md` files with optional frontmatter. Write facts as

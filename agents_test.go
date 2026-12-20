@@ -6,11 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dunkbing/gitmind/internal/gitsync"
 )
 
 // fakeAgents is a home directory with Claude Code and Codex "installed",
@@ -363,5 +366,38 @@ func TestRunCLIGivesUpOnAHungCommand(t *testing.T) {
 	}
 	if time.Since(start) > 10*time.Second {
 		t.Fatal("did not give up in time")
+	}
+}
+
+// The shell commands run the MCP tools: write a note, find it, read it back.
+func TestToolCommands(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "notes")
+	if err := gitsync.Init(context.Background(), dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	run := func(verb string, args ...string) string {
+		t.Helper()
+		old := os.Stdout
+		r, w, _ := os.Pipe()
+		os.Stdout = w
+		err := toolCmd(context.Background(), dir, verb, args)
+		w.Close()
+		os.Stdout = old
+		out, _ := io.ReadAll(r)
+		if err != nil {
+			t.Fatalf("%s %v: %v", verb, args, err)
+		}
+		return string(out)
+	}
+	run("write", "Stack choices", "--directory", "demo", "--content", "- [decision] use bun #tooling", "--tags", "a,b")
+	if out := run("search", "bun"); !strings.Contains(out, "demo/stack-choices.md") {
+		t.Errorf("search: %s", out)
+	}
+	run("edit", "demo/stack-choices", "--operation", "append", "--content", "- [gotcha] slow tests")
+	if out := run("read", "--identifier", "demo/stack-choices"); !strings.Contains(out, "slow tests") || !strings.Contains(out, "use bun") {
+		t.Errorf("read: %s", out)
+	}
+	if err := toolCmd(context.Background(), dir, "write", []string{"--content", "x"}); err == nil || !strings.Contains(err.Error(), "--title") {
+		t.Errorf("missing title: %v", err)
 	}
 }

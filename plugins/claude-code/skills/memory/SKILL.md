@@ -9,6 +9,10 @@ You have a persistent, shared memory via the `gitmind` MCP server. It is shared
 across my machines and agents (Claude Code, Codex), so treat it as the source of truth
 for context that outlives a single session.
 
+**No MCP tools?** The shell does the same: `gitmind search`, `read`, `write`, `edit` and `list`
+take the flags of `search_notes`, `read_note` and so on (`gitmind tools` lists them, `--help`
+shows the flags; `--content -` reads standard input). Set `GITMIND_AGENT=<your name>`.
+
 **At the start of a session**
 - If a "Memory (gitmind)" section isn't already in your context, call `list_notes` with the
   project name (the git repository's directory name) as the directory.
