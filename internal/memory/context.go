@@ -225,7 +225,7 @@ func (a *App) SessionContext(project string, budget int) (string, error) {
 	b.WriteString("# Memory (gitmind)\n\n")
 	b.WriteString(a.SyncWarning())
 	b.WriteString("Persistent notes shared across the user's machines. Below: pinned notes in full, then an index of " +
-		"other notes; open them with read_note or build_context when relevant, and use search_notes for anything else.\n")
+		"other notes; open them with `gitmind read PATH` when relevant, and use `gitmind search` for anything else.\n")
 	if project != "" {
 		fmt.Fprintf(&b, "Current project: %q. Save project-specific notes in directory %q; cross-project ones in \"general\".\n", project, project)
 	}
@@ -258,7 +258,7 @@ func (a *App) SessionContext(project string, budget int) (string, error) {
 			b.WriteString(line)
 		}
 		if left > 0 {
-			fmt.Fprintf(&b, "- … and %d more (search_notes category \"instruction\" or \"preference\")\n", left)
+			fmt.Fprintf(&b, "- … and %d more (`gitmind search --category instruction`, or preference)\n", left)
 		}
 	}
 
@@ -277,7 +277,7 @@ func (a *App) SessionContext(project string, budget int) (string, error) {
 		}
 		body := strings.TrimSpace(n.Body)
 		if r := []rune(body); len(r) > maxNoteChars {
-			body = string(r[:maxNoteChars]) + fmt.Sprintf("\n… (truncated; read_note %s for the rest)", h.Path)
+			body = string(r[:maxNoteChars]) + fmt.Sprintf("\n… (truncated; `gitmind read %s` for the rest)", h.Path)
 		}
 		entry := fmt.Sprintf("\n### %s (%s)\n%s\n", n.Title, h.Path, body)
 		if b.Len()+len(entry) > budget*3/4 {
@@ -296,9 +296,9 @@ func (a *App) SessionContext(project string, budget int) (string, error) {
 		if len(projectNotes) == 0 {
 			b.WriteString(heading + "None yet.\n")
 		}
-		writeIndex(&b, heading, projectNotes, shown, budget, maxProjectLines, fmt.Sprintf("list_notes directory %q", project))
+		writeIndex(&b, heading, projectNotes, shown, budget, maxProjectLines, fmt.Sprintf("`gitmind list %s`", project))
 	}
-	writeIndex(&b, "\n## General notes\n", general, shown, budget, maxGeneralLines, `list_notes directory "general"`)
+	writeIndex(&b, "\n## General notes\n", general, shown, budget, maxGeneralLines, "`gitmind list general`")
 	var others []index.Hit
 	for _, h := range recent {
 		if !shown[h.Path] && !strings.HasPrefix(h.Path, project+"/") && len(others) < 5 {

@@ -25,8 +25,10 @@ On Windows, in PowerShell: `irm https://gitmind.app/install.ps1 | iex`.
 `gitmind update` installs the latest release later.
 
 `setup` asks where to keep your notes, then offers to add gitmind to Claude Code
-and Codex (asking before each change; `gitmind agents` repeats that step). Run
-it on every machine. Flags skip the question:
+and Codex (asking before each change; `gitmind agents` repeats that step). Agents
+use gitmind through shell commands, so there is no MCP server to configure: setup
+installs the plugin (a session-start hook plus instructions) and offers to let
+Claude Code run `gitmind` without asking each time. Run it on every machine. Flags skip the question:
 
 - `--github`: sync with a private `gitmind-notes` repository on your GitHub
   account (`--repo NAME` or `OWNER/NAME` picks another).
@@ -44,10 +46,10 @@ remember about this project?"
 
 ## How it works
 
-Each machine runs `gitmind` as a local stdio MCP server; git does the syncing.
+Agents run `gitmind` commands in a shell; git does the syncing.
 
 ```
-Claude Code / Codex ──stdio──▶ gitmind
+Claude Code / Codex ──shell──▶ gitmind
                                  ├─ ~/.gitmind/**/*.md      notes (git working tree)
                                  └─ ~/.gitmind/.gitmind/    search index + locks (not in git)
                                         │
@@ -67,24 +69,30 @@ Claude Code / Codex ──stdio──▶ gitmind
   your standing preferences and an index of the project's notes (about 8 KB at
   most) so the agent knows what to open.
 
-## Tools
+## Commands
 
-| Tool | What it does |
+| Command | What it does |
 |---|---|
-| `search_notes` | Full-text search, filterable by directory, tags, category (`decision`, `gotcha`…) and date (`since: 7d`) |
-| `read_note` | Read a note by path or title, with its backlinks |
-| `write_note` | Create a note; replacing one needs `overwrite: true` |
-| `edit_note` | `append`, `prepend`, `find_replace`, `replace_section`, or `supersede` (replace a fact, keeping the old one under `## History`) |
-| `list_notes` | List notes, optionally under one directory |
+| `gitmind search` | Full-text search, filterable by `--directory`, `--tags`, `--category` (`decision`, `gotcha`…) and `--since 7d` |
+| `gitmind read` | Read a note by path or title, with its backlinks |
+| `gitmind write` | Create a note; replacing one needs `--overwrite` |
+| `gitmind edit` | `append`, `prepend`, `find_replace`, `replace_section`, or `supersede` (replace a fact, keeping the old one under `## History`) |
+| `gitmind list` | List notes, optionally under one directory |
 
-Agents without MCP can use the same tools from a shell: `gitmind search`,
-`read`, `write`, `edit` and `list` (`gitmind tools` lists them, `--help` shows
-flags, `--json` prints the raw result, `--content -` reads standard input):
+`gitmind tools` lists them, `--help` shows each one's flags, `--json` prints the
+raw result, and `--content -` reads standard input. A bare word fills the main
+argument, so `gitmind read demo/stack` works. Agents set `GITMIND_AGENT=name`
+(Claude Code is detected) so commits say who made a change.
 
 ```bash
 gitmind search "bun" --directory myapp --since 30d
 echo "- [decision] use bun" | gitmind write "Stack" --directory myapp --content -
 ```
+
+The same five are available as MCP tools (`search_notes`, `read_note`, …) from
+`gitmind serve`, for clients that prefer MCP: `claude mcp add --scope user
+gitmind -- gitmind`, or `[mcp_servers.gitmind] command = "gitmind"` in
+`~/.codex/config.toml`.
 
 ## Notes
 
@@ -100,19 +108,18 @@ Search is keyword-only locally; with gitmind cloud it adds semantic matches.
 ## Plugins by hand
 
 `setup` does this for you. The plugins ([`plugins/claude-code`](plugins/claude-code),
-[`plugins/codex`](plugins/codex)) bundle the MCP server, the session-start hook
-and the memory instructions ([AGENT_MEMORY.md](AGENT_MEMORY.md)).
+[`plugins/codex`](plugins/codex)) bundle the session-start hook and the memory
+instructions ([AGENT_MEMORY.md](AGENT_MEMORY.md)).
 
 ```bash
 claude plugin marketplace add dunkbing/gitmind && claude plugin install gitmind@gitmind
 codex plugin marketplace add dunkbing/gitmind && codex plugin add gitmind@gitmind
 ```
 
-In Codex, open `/hooks` once to trust the hook. Without plugins: add the MCP
-server (`claude mcp add --scope user gitmind -- gitmind`, or
-`[mcp_servers.gitmind] command = "gitmind"` in `~/.codex/config.toml`), a
+In Codex, open `/hooks` once to trust the hook. Without plugins: add a
 `SessionStart` hook running `gitmind context`, and AGENT_MEMORY.md in your
-`CLAUDE.md` or `AGENTS.md`.
+`CLAUDE.md` or `AGENTS.md`. For Claude Code, also allow `Bash(gitmind:*)` under
+`permissions.allow` in `~/.claude/settings.json`.
 
 ## Development
 

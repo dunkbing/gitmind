@@ -106,9 +106,6 @@ func (a *agentSetup) codex(ctx context.Context) error {
 	if list, ok := a.codexPlugins(); ok {
 		return a.codexPlugin(ctx, list)
 	}
-	if err := a.codexMCP(ctx); err != nil {
-		return err
-	}
 	return a.instructions(ctx, "Codex", a.agentsMD())
 }
 
@@ -128,15 +125,15 @@ func (a *agentSetup) claude(ctx context.Context) error {
 			return err
 		}
 	} else {
-		if err := a.claudeMCP(ctx); err != nil {
-			return err
-		}
 		if err := a.claudeHooks(ctx); err != nil {
 			return err
 		}
 		if err := a.instructions(ctx, "Claude Code", a.claudeMD()); err != nil {
 			return err
 		}
+	}
+	if err := a.claudeAllow(ctx); err != nil {
+		return err
 	}
 	return a.claudeMemories(ctx)
 }
@@ -156,8 +153,8 @@ func (a *agentSetup) claudePlugins() (list string, ok bool) {
 	return list, err == nil
 }
 
-// claudePlugin installs gitmind's Claude Code plugin, which bundles the MCP
-// server, both hooks and the memory instructions (as a skill), then offers
+// claudePlugin installs gitmind's Claude Code plugin, which bundles the
+// session-start hook and the memory instructions (as a skill), then offers
 // to remove what earlier versions of setup wrote into Claude Code's files.
 func (a *agentSetup) claudePlugin(ctx context.Context, list string) error {
 	var installed []struct {
@@ -171,7 +168,7 @@ func (a *agentSetup) claudePlugin(ctx context.Context, list string) error {
 	if has {
 		fmt.Fprintln(a.out, "✓ Claude Code already has the gitmind plugin")
 	} else {
-		ok, err := a.ask(ctx, "Install the gitmind plugin for Claude Code (all projects)? It loads your notes when a session starts and reminds Claude to save before it stops.")
+		ok, err := a.ask(ctx, "Install the gitmind plugin for Claude Code (all projects)? It loads your notes when a session starts and teaches Claude the gitmind commands.")
 		if err != nil || !ok {
 			return err
 		}
@@ -441,24 +438,54 @@ func joinList(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
-func (a *agentSetup) claudeMCP(ctx context.Context) error {
-	if _, err := a.lookPath("claude"); err != nil {
-		fmt.Fprintf(a.out, "• Claude Code's CLI isn't on PATH; add gitmind yourself with:\n    claude mcp add --scope user gitmind -- %s\n", shellQuote(a.exe))
+// allowRule lets Claude Code run gitmind commands without asking each time.
+const allowRule = "Bash(gitmind:*)"
+
+// claudeAllow adds allowRule to ~/.claude/settings.json, keeping everything
+// else in the file, because agents use gitmind through the shell.
+func (a *agentSetup) claudeAllow(ctx context.Context) error {
+	path := a.claudeSettings()
+	root, hooks, data, err := readHooks(path)
+	if err != nil {
+		return err
+	}
+	if hooks == nil {
+		fmt.Fprintf(a.out, "• Skipping permissions: %s isn't plain JSON. Add %q to permissions.allow by hand.\n", path, allowRule)
 		return nil
 	}
-	if _, err := a.run("claude", "mcp", "get", "gitmind"); err == nil {
-		fmt.Fprintln(a.out, "✓ Claude Code already has the gitmind MCP server")
+	var perms map[string]json.RawMessage
+	if raw, ok := root["permissions"]; ok && json.Unmarshal(raw, &perms) != nil {
+		fmt.Fprintf(a.out, "• Skipping permissions: %s has an unexpected permissions shape. Add %q to permissions.allow by hand.\n", path, allowRule)
 		return nil
 	}
-	ok, err := a.ask(ctx, "Add gitmind to Claude Code as an MCP server (all projects)?")
+	if perms == nil {
+		perms = map[string]json.RawMessage{}
+	}
+	var allow []string
+	if raw, ok := perms["allow"]; ok && json.Unmarshal(raw, &allow) != nil {
+		fmt.Fprintf(a.out, "• Skipping permissions: %s has an unexpected permissions.allow. Add %q by hand.\n", path, allowRule)
+		return nil
+	}
+	for _, r := range allow {
+		if r == allowRule {
+			return nil
+		}
+	}
+	ok, err := a.ask(ctx, "Let Claude Code run gitmind commands (reading and saving notes) without asking each time?")
 	if err != nil || !ok {
 		return err
 	}
-	if _, err := a.run("claude", "mcp", "add", "--scope", "user", "gitmind", "--", a.exe); err != nil {
-		fmt.Fprintf(a.out, "✗ couldn't add it: %v\n", err)
-		return nil
+	allow = append(allow, allowRule)
+	perms["allow"], _ = json.Marshal(allow)
+	root["permissions"], _ = json.Marshal(perms)
+	// Keep the backup an earlier step of this setup made: it's the original.
+	if _, err := os.Stat(path + ".bak"); err == nil {
+		data = nil
 	}
-	fmt.Fprintln(a.out, "✓ Added gitmind to Claude Code")
+	if err := writeSettings(path, root, data); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "✓ Allowed %s in %s\n", allowRule, path)
 	return nil
 }
 
@@ -592,34 +619,6 @@ func hasHook(groups []map[string]any, words ...string) bool {
 		}
 	}
 	return false
-}
-
-func (a *agentSetup) codexMCP(ctx context.Context) error {
-	path := a.codexConfig()
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if strings.Contains(string(data), "[mcp_servers.gitmind]") {
-		fmt.Fprintln(a.out, "✓ Codex already has the gitmind MCP server")
-		return nil
-	}
-	ok, err := a.ask(ctx, "Add gitmind to Codex as an MCP server?")
-	if err != nil || !ok {
-		return err
-	}
-	section := fmt.Sprintf("[mcp_servers.gitmind]\ncommand = %q\n", a.exe)
-	if len(data) > 0 {
-		section = strings.TrimRight(string(data), "\n") + "\n\n" + section
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, []byte(section), 0o644); err != nil {
-		return err
-	}
-	fmt.Fprintf(a.out, "✓ Added gitmind to %s\n", path)
-	return nil
 }
 
 // instructions appends AGENT_MEMORY.md to an agent's global instructions

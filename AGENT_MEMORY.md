@@ -1,24 +1,25 @@
 ## Long-term memory (gitmind MCP)
 
-You have a persistent, shared memory via the `gitmind` MCP server. It is shared
-across my machines and agents (Claude Code, Codex), so treat it as the source of truth
-for context that outlives a single session.
-
-**No MCP tools?** The shell does the same: `gitmind search`, `read`, `write`, `edit` and `list`
-take the flags of `search_notes`, `read_note` and so on (`gitmind tools` lists them, `--help`
-shows the flags; `--content -` reads standard input). Set `GITMIND_AGENT=<your name>`.
+You have a persistent, shared memory through the `gitmind` command. It is shared across my
+machines and agents (Claude Code, Codex), so treat it as the source of truth for context
+that outlives a single session. Run `gitmind tools` for the commands and
+`gitmind <command> --help` for their flags. Pass long text on standard input
+(`--content -` with a heredoc) so quoting can't break it. If the gitmind MCP server is
+connected, its tools (`search_notes`, `read_note`, `write_note`, `edit_note`, `list_notes`)
+do the same.
 
 **At the start of a session**
-- If a "Memory (gitmind)" section isn't already in your context, call `list_notes` with the
-  project name (the git repository's directory name) as the directory.
+- If a "Memory (gitmind)" section isn't already in your context, run `gitmind list <project>`
+  with the project name (the git repository's directory name).
 
 **At the start of a task**
-- Run `search_notes` with the key topic of the task. If something relevant turns up,
-  open it with `read_note` before planning.
+- Run `gitmind search "<key topic of the task>"`. If something relevant turns up, open it
+  with `gitmind read <path>` before planning.
 - To review past decisions or known pitfalls, filter instead of guessing keywords:
-  `search_notes` with `category: "decision"` (or `gotcha`), `directory`, `tags` or `since: "30d"`.
-- When I say "continue", "pick up where we left off" or similar, search the project's directory
-  with `since: "7d"` and read what you find, starting with a "Where we left off" note if there is one.
+  `gitmind search --category decision` (or `gotcha`), `--directory`, `--tags`, `--since 30d`.
+- When I say "continue", "pick up where we left off" or similar, run
+  `gitmind search --directory <project> --since 7d` and read what you find, starting with a
+  "Where we left off" note if there is one.
 
 **While working**
 - Don't save routine chatter, code that is already in the repo, or anything git history
@@ -30,9 +31,10 @@ shows the flags; `--content -` reads standard input). Set `GITMIND_AGENT=<your n
 - gotchas, root causes of non-obvious bugs, environment quirks, approaches that failed
 - project setup and deploy/ops knowledge not written down in the repo
 
-**When you stop with work unfinished**, write a note titled "Where we left off" in the project's
-directory (`write_note` with `overwrite: true`): what you were doing, what failed or is
-undecided, the next steps, for the next session in any app or agent.
+**When you stop with work unfinished**, write a note titled "Where we left off" in the
+project's directory (`gitmind write "Where we left off" --directory <project> --overwrite
+--content -`): what you were doing, what failed or is undecided, the next steps, for the next
+session in any app or agent.
 
 **What not to save** (prefer saving nothing over saving noise)
 - Facts that only make sense inside this conversation: every note must stand on its own.
@@ -41,19 +43,22 @@ undecided, the next steps, for the next session in any app or agent.
 - One-off requests, routine steps, and anything already in the code or git history.
 
 **How to write notes**
-- Update an existing note with `edit_note` rather than creating a near-duplicate; search
-  first. For notes organized under headings, `replace_section` rewrites one section cleanly.
-- One topic per note. Use a clear title and put it in a directory named after the
-  project's git repository (e.g. `myapp/`); use `general/` for cross-project preferences.
+- Update an existing note with `gitmind edit <path> --operation append|prepend|find_replace|
+  replace_section|supersede --content …` rather than creating a near-duplicate; search first.
+  For notes organized under headings, `replace_section` (with `--section`) rewrites one
+  section cleanly.
+- Create one with `gitmind write "Title" --directory <project> --content - --tags a,b`. One
+  topic per note, with a clear title, in a directory named after the project's git repository
+  (e.g. `myapp/`); use `general/` for cross-project preferences.
 - Write observations as `- [category] fact #tag` and link related notes with `[[Note Title]]`.
   Categories: `decision`, `preference`, `instruction` (standing rules), `gotcha`,
   `anti-pattern`, `setup`, `task` (with its status), `artifact` (with a link to the doc or PR).
-- When a fact changes, replace it with `edit_note`'s `supersede` operation: the new fact takes
+- When a fact changes, replace it with `edit`'s `supersede` operation: the new fact takes
   its place and the old one moves under the note's `## History` heading with the date. Don't
-  silently overwrite it. To find why something changed, search with `include_history: true`.
+  silently overwrite it. To find why something changed, search with `--include-history`.
 - When a save reports possibly conflicting facts, supersede the outdated one (or remove the
   duplicate); ignore the warning if they don't actually conflict.
-- When `write_note` reports possibly overlapping notes, merge into the existing one if it's
+- When `write` reports possibly overlapping notes, merge into the existing one if it's
   the same topic.
 - Never change notes marked `locked`; suggest the change to me instead.
 - Save silently: do not tell me what you saved or updated, unless I ask.

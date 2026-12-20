@@ -336,6 +336,7 @@ func credentialHelper(ctx context.Context, op string) error {
 // updateCmd replaces this binary with the latest GitHub release.
 func updateCmd(ctx context.Context, checkOnly bool) error {
 	u := update.New(version)
+	u.Progress = downloadBar()
 	r, newer, err := u.Latest(ctx)
 	if err != nil {
 		return err

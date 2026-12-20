@@ -103,7 +103,7 @@ func TestSessionContext(t *testing.T) {
 		}
 	}
 	out, _ = a.SessionContext("myapp", 3000)
-	if len(out) > 3300 || !strings.Contains(out, `more (list_notes directory "myapp")`) {
+	if len(out) > 3300 || !strings.Contains(out, "more (`gitmind list myapp`)") {
 		t.Errorf("budget not respected (%d bytes):\n%s", len(out), out)
 	}
 

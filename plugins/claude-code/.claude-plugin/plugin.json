@@ -4,5 +4,5 @@
   "author": { "name": "gitmind", "url": "https://gitmind.app" },
   "homepage": "https://gitmind.app",
   "repository": "https://github.com/dunkbing/gitmind",
-  "keywords": ["memory", "notes", "mcp", "git"]
+  "keywords": ["memory", "notes", "git"]
 }

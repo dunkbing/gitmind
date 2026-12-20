@@ -60,8 +60,8 @@ func read(t *testing.T, path string) string {
 }
 
 func TestAgentSetup(t *testing.T) {
-	// Yes to the Claude MCP server, hooks, CLAUDE.md and Codex's server; no to AGENTS.md.
-	a, calls, out := fakeAgents(t, "\ny\nyes\n\nn\n")
+	// Yes to Claude's hooks, CLAUDE.md and the shell permission; no to AGENTS.md.
+	a, calls, out := fakeAgents(t, "y\nyes\n\nn\n")
 	settings := filepath.Join(a.home, ".claude", "settings.json")
 	existing := `{"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "fff notify"}]}]}, "permissions": {"allow": ["Bash(ls:*)"]}}`
 	write(t, settings, existing)
@@ -72,8 +72,8 @@ func TestAgentSetup(t *testing.T) {
 	if err := a.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := "claude mcp add --scope user gitmind -- /opt/go bin/gitmind"; !strings.Contains(strings.Join(*calls, "\n"), want) {
-		t.Errorf("claude calls = %q, want %q", *calls, want)
+	if strings.Contains(strings.Join(*calls, "\n"), "mcp add") {
+		t.Errorf("registered an MCP server, but agents use the shell commands: %q", *calls)
 	}
 
 	var got map[string]any
@@ -84,7 +84,7 @@ func TestAgentSetup(t *testing.T) {
 		t.Errorf("other settings were lost: %v", got)
 	}
 	s := read(t, settings)
-	for _, want := range []string{`"fff notify"`, `"'/opt/go bin/gitmind' context"`, `"SessionStart"`} {
+	for _, want := range []string{`"fff notify"`, `"'/opt/go bin/gitmind' context"`, `"SessionStart"`, `"Bash(ls:*)"`, `"Bash(gitmind:*)"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("settings.json is missing %s:\n%s", want, s)
 		}
@@ -97,9 +97,8 @@ func TestAgentSetup(t *testing.T) {
 	if !strings.HasPrefix(claudeMD, "# Mine\n\nUse tabs.\n\n## Long-term memory (gitmind MCP)") {
 		t.Errorf("CLAUDE.md:\n%s", claudeMD)
 	}
-	toml := read(t, filepath.Join(a.home, ".codex", "config.toml"))
-	if toml != "model = \"gpt-5\"\n\n[mcp_servers.gitmind]\ncommand = \"/opt/go bin/gitmind\"\n" {
-		t.Errorf("config.toml:\n%s", toml)
+	if toml := read(t, filepath.Join(a.home, ".codex", "config.toml")); toml != "model = \"gpt-5\"\n" {
+		t.Errorf("config.toml changed:\n%s", toml)
 	}
 	if read(t, filepath.Join(a.home, ".codex", "AGENTS.md")) != "codex rules\n" {
 		t.Error("AGENTS.md changed although the answer was no")
@@ -112,7 +111,7 @@ func TestAgentSetup(t *testing.T) {
 	if err := a.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"already has the gitmind MCP server", "already has gitmind's hooks", "Claude Code already has gitmind's memory instructions", "Codex already has the gitmind MCP server"} {
+	for _, want := range []string{"already has gitmind's hooks", "Claude Code already has gitmind's memory instructions"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("second run doesn't say %q:\n%s", want, out.String())
 		}
@@ -193,7 +192,7 @@ func fakePluginAgents(t *testing.T, input string, installed, oldMCP bool) (*agen
 }
 
 func TestAgentSetupInstallsPluginAndRemovesOldSetup(t *testing.T) {
-	a, calls, out := fakePluginAgents(t, "y\ny\n", false, true)
+	a, calls, out := fakePluginAgents(t, "y\ny\ny\n", false, true)
 	settings := filepath.Join(a.home, ".claude", "settings.json")
 	existing := `{"model": "opus", "hooks": {` +
 		`"SessionStart": [{"hooks": [{"type": "command", "command": "'/opt/go bin/gitmind' context", "timeout": 30}]}],` +
@@ -229,7 +228,7 @@ func TestAgentSetupInstallsPluginAndRemovesOldSetup(t *testing.T) {
 	if _, ok := got.Hooks["SessionStart"]; ok || len(got.Hooks["Stop"]) != 1 {
 		t.Errorf("hooks = %v, want only fff's Stop hook", got.Hooks)
 	}
-	if s := read(t, settings); strings.Contains(s, "gitmind") || !strings.Contains(s, "fff notify") {
+	if s := read(t, settings); strings.Contains(s, "gitmind context") || strings.Contains(s, "gitmind nudge") || !strings.Contains(s, "fff notify") || !strings.Contains(s, "Bash(gitmind:*)") {
 		t.Errorf("settings.json:\n%s", s)
 	}
 	if read(t, settings+".bak") != existing {
@@ -254,7 +253,7 @@ func TestAgentSetupInstallsPluginAndRemovesOldSetup(t *testing.T) {
 }
 
 func TestAgentSetupKeepsOldSetupWhenDeclined(t *testing.T) {
-	a, calls, out := fakePluginAgents(t, "n\n", true, true)
+	a, calls, out := fakePluginAgents(t, "n\nn\n", true, true)
 	if err := a.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}

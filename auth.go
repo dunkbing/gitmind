@@ -195,8 +195,6 @@ func setupNotes(ctx context.Context, dir string, args []string) (agentChoice, er
 		fmt.Printf("✓ Connected to %s\n", repo.HTMLURL)
 	}
 	fmt.Printf("✓ Notes are in %s and sync with GitHub automatically.\n", dir)
-	fmt.Println("\nNext, add gitmind to your agents (see the README):")
-	fmt.Println("  claude mcp add --scope user gitmind -- gitmind")
 	return choice, nil
 }
 

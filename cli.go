@@ -171,11 +171,14 @@ func toolCmd(ctx context.Context, dir, verb string, args []string) error {
 	return nil
 }
 
-// agentName is who made a change, for commit messages: GITMIND_AGENT, so an
-// agent can identify itself, else "gitmind-cli".
+// agentName is who made a change, for commit messages: GITMIND_AGENT when an
+// agent sets it, "claude-code" inside Claude Code's shell, else "gitmind-cli".
 func agentName() string {
-	if a := os.Getenv("GITMIND_AGENT"); a != "" {
-		return a
+	switch {
+	case os.Getenv("GITMIND_AGENT") != "":
+		return os.Getenv("GITMIND_AGENT")
+	case os.Getenv("CLAUDECODE") == "1":
+		return "claude-code"
 	}
 	return "gitmind-cli"
 }
@@ -247,4 +250,39 @@ func (l *stringList) Set(v string) error {
 		}
 	}
 	return nil
+}
+
+// downloadBar draws a progress bar on stderr as a download runs, or returns
+// nil when stderr isn't a terminal (so logs and pipes stay clean).
+func downloadBar() func(done, total int64) {
+	info, err := os.Stderr.Stat()
+	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		return nil
+	}
+	last, finished := -1, false
+	mb := func(n int64) string { return fmt.Sprintf("%.1f", float64(n)/1e6) }
+	return func(done, total int64) {
+		if finished {
+			return
+		}
+		if total <= 0 {
+			if mbs := int(done >> 20); mbs != last {
+				last = mbs
+				fmt.Fprintf(os.Stderr, "\r  %s MB", mb(done))
+			}
+			return
+		}
+		pct := int(done * 100 / total)
+		if pct == last && done < total {
+			return
+		}
+		last = pct
+		const width = 30
+		filled := pct * width / 100
+		fmt.Fprintf(os.Stderr, "\r  [%s%s] %3d%%  %s / %s MB", strings.Repeat("█", filled), strings.Repeat("░", width-filled), pct, mb(done), mb(total))
+		if done >= total {
+			finished = true
+			fmt.Fprintln(os.Stderr)
+		}
+	}
 }

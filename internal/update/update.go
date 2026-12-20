@@ -37,6 +37,9 @@ type Updater struct {
 	OS      string
 	Arch    string
 	HTTP    *http.Client
+	// Progress, when set, is called as the archive downloads; total is -1
+	// when the server doesn't say how big it is.
+	Progress func(done, total int64)
 }
 
 func New(current string) *Updater {
@@ -116,7 +119,7 @@ func (u *Updater) Apply(ctx context.Context, r Release, exe string) error {
 	if sumsURL == "" {
 		return fmt.Errorf("release %s has no checksums.txt; not installing an unverifiable download", r.Tag)
 	}
-	sums, err := u.get(ctx, sumsURL)
+	sums, err := u.get(ctx, sumsURL, nil)
 	if err != nil {
 		return err
 	}
@@ -124,7 +127,7 @@ func (u *Updater) Apply(ctx context.Context, r Release, exe string) error {
 	if err != nil {
 		return err
 	}
-	archive, err := u.get(ctx, archiveURL)
+	archive, err := u.get(ctx, archiveURL, u.Progress)
 	if err != nil {
 		return err
 	}
@@ -145,7 +148,7 @@ func CleanUp(exe string) {
 	os.Remove(exe + ".old")
 }
 
-func (u *Updater) get(ctx context.Context, url string) ([]byte, error) {
+func (u *Updater) get(ctx context.Context, url string, progress func(done, total int64)) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -158,7 +161,25 @@ func (u *Updater) get(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("downloading %s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 200<<20))
+	body := io.Reader(io.LimitReader(resp.Body, 200<<20))
+	if progress != nil {
+		body = &progressReader{r: body, total: resp.ContentLength, fn: progress}
+	}
+	return io.ReadAll(body)
+}
+
+// progressReader reports how much has been read so far.
+type progressReader struct {
+	r           io.Reader
+	done, total int64
+	fn          func(done, total int64)
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.done += int64(n)
+	p.fn(p.done, p.total)
+	return n, err
 }
 
 func checksumFor(sums []byte, name string) (string, error) {

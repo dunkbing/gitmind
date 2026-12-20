@@ -238,7 +238,7 @@ func TestSessionProfile(t *testing.T) {
 	if n := strings.Count(profile, "- [instruction] Rule number"); n > 40 {
 		t.Errorf("%d facts shown, want at most 40", n)
 	}
-	if !strings.Contains(out, "more (search_notes category") {
+	if !strings.Contains(out, "more (`gitmind search --category") {
 		t.Errorf("no pointer to the rest of the profile:\n%s", out)
 	}
 }
