@@ -144,6 +144,26 @@ func (c *Client) CreateRepo(ctx context.Context, name string, private bool) (Rep
 	}, &r)
 }
 
+// DeployKey is an SSH public key that can reach one repository.
+type DeployKey struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Key   string `json:"key"`
+}
+
+func (c *Client) DeployKeys(ctx context.Context, fullName string) ([]DeployKey, error) {
+	var keys []DeployKey
+	return keys, c.api(ctx, http.MethodGet, "/repos/"+fullName+"/keys?per_page=100", nil, &keys)
+}
+
+// AddDeployKey lets the holder of key read and write the repository over SSH.
+// Unlike the login token, it doesn't expire.
+func (c *Client) AddDeployKey(ctx context.Context, fullName, title, key string) error {
+	return c.api(ctx, http.MethodPost, "/repos/"+fullName+"/keys", map[string]any{
+		"title": title, "key": key, "read_only": false,
+	}, &DeployKey{})
+}
+
 func (c *Client) api(ctx context.Context, method, path string, body, out any) error {
 	var reader io.Reader
 	if body != nil {

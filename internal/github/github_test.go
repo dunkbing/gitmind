@@ -148,3 +148,29 @@ func TestCredentialsAndHelper(t *testing.T) {
 		t.Errorf("after logout: %v", err)
 	}
 }
+
+func TestDeployKeys(t *testing.T) {
+	var posted map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/notes/keys":
+			w.Write([]byte(`[{"id":1,"title":"t","key":"ssh-ed25519 AAAA"}]`))
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/octo/notes/keys":
+			json.NewDecoder(r.Body).Decode(&posted)
+			w.WriteHeader(http.StatusCreated)
+			w.Write([]byte(`{"id":2}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := New("id", "tok")
+	c.APIURL = srv.URL
+	keys, err := c.DeployKeys(context.Background(), "octo/notes")
+	if err != nil || len(keys) != 1 || keys[0].Key != "ssh-ed25519 AAAA" {
+		t.Fatalf("DeployKeys = %+v, %v", keys, err)
+	}
+	if err := c.AddDeployKey(context.Background(), "octo/notes", "t", "ssh-ed25519 BBBB"); err != nil || posted["read_only"] != false || posted["key"] != "ssh-ed25519 BBBB" {
+		t.Fatalf("AddDeployKey: %v, body %v", err, posted)
+	}
+}

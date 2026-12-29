@@ -20,6 +20,12 @@
 	--tw-prose-td-borders: var(--line);
 }
 .prose pre { border: 1px solid var(--line); border-radius: 0.5rem; font-size: 13px; }
+/* Shiki writes both themes as variables; use the dark one when the page is dark. */
+.prose pre.astro-code { background-color: var(--surface) !important; }
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) .astro-code, :root:not([data-theme="light"]) .astro-code span { color: var(--shiki-dark) !important; }
+}
+:root[data-theme="dark"] .astro-code, :root[data-theme="dark"] .astro-code span { color: var(--shiki-dark) !important; }
 .prose :where(code):not(:where(pre *)) { background: var(--accent-soft); padding: 0.1em 0.35em; border-radius: 0.25rem; font-weight: 400; }
 .prose :where(code):not(:where(pre *))::before, .prose :where(code):not(:where(pre *))::after { content: none; }
 .prose h1, .prose h2, .prose h3 { font-family: var(--font-serif); font-weight: 500; }

@@ -189,6 +189,11 @@ func setupNotes(ctx context.Context, dir string, args []string) (agentChoice, er
 	if err != nil {
 		return agentChoice{}, err
 	}
+	if err := adoptDeployKey(ctx, github.New(clientID(), creds.Token), repo, dir); err != nil {
+		fmt.Printf("! Couldn't set up a permanent SSH key for sync (%v); using your GitHub login instead, which can expire.\n", err)
+	} else {
+		fmt.Println("✓ Sync uses an SSH key made for this computer, so it won't need logging in again.")
+	}
 	if created {
 		fmt.Printf("✓ Created %s repository %s\n", visibility(repo.Private), repo.HTMLURL)
 	} else {
